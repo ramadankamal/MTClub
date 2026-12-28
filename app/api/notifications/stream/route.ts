@@ -7,8 +7,12 @@ export const runtime = "nodejs";
 
 async function GETInternal() {
   const user = await getCurrentUser();
-  if (!user?.isActive || user.mustChangePassword) return new Response("Unauthorized", { status: 401 });
-  if (!isAccountLinkingComplete(user)) return new Response("Forbidden", { status: 403 });
+  if (!user?.isActive || user.mustChangePassword) {
+    return new Response("Unauthorized", { status: 401, headers: { "Cache-Control": "private, no-store" } });
+  }
+  if (!isAccountLinkingComplete(user)) {
+    return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "private, no-store" } });
+  }
 
   const encoder = new TextEncoder();
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -65,7 +69,7 @@ async function GETInternal() {
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache, no-transform",
+      "Cache-Control": "private, no-cache, no-transform",
       Connection: "keep-alive",
       "X-Accel-Buffering": "no",
     },

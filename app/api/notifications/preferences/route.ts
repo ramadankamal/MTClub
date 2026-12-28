@@ -5,11 +5,15 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth-guards";
 import { notificationPreferenceSchema } from "@/lib/schemas";
 
+const PRIVATE_NO_STORE = { "Cache-Control": "private, no-store" } as const;
+const jsonPrivate = <T>(body: T, init?: ResponseInit): NextResponse<T> =>
+  NextResponse.json(body, { ...init, headers: { ...PRIVATE_NO_STORE, ...(init?.headers ?? {}) } });
+
 async function GETInternal() {
   const access = await requirePermission("notifications.manage.own");
-  if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
+  if ("error" in access) return jsonPrivate({ error: access.error }, { status: access.status });
   const saved = await prisma.notificationPreference.findMany({ where: { userId: access.user.id } });
-  return NextResponse.json({
+  return jsonPrivate({
     preferences: Object.values(NotificationType).map((type) => ({
       type,
       inApp: saved.find((item) => item.type === type)?.inApp ?? true,
@@ -20,16 +24,16 @@ async function GETInternal() {
 
 async function PATCHInternal(request: Request) {
   const access = await requirePermission("notifications.manage.own");
-  if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
+  if ("error" in access) return jsonPrivate({ error: access.error }, { status: access.status });
   const body: unknown = await request.json().catch(() => null);
   const parsed = notificationPreferenceSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Check your notification preferences." }, { status: 400 });
+  if (!parsed.success) return jsonPrivate({ error: "Check your notification preferences." }, { status: 400 });
   const preference = await prisma.notificationPreference.upsert({
     where: { userId_type: { userId: access.user.id, type: parsed.data.type } },
     create: { userId: access.user.id, ...parsed.data },
     update: { inApp: parsed.data.inApp, push: parsed.data.push },
   });
-  return NextResponse.json({ preference });
+  return jsonPrivate({ preference });
 }
 
 export const GET = withApiErrorHandling(GETInternal, "/api/notifications/preferences");

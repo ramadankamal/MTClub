@@ -7,12 +7,16 @@ import { countUnreadForUser, dispatchPushNotification, insertNotificationRecipie
 import { writeAuditLog } from "@/lib/audit";
 import { isClubCommitteeId } from "@/lib/committees";
 
+const PRIVATE_NO_STORE = { "Cache-Control": "private, no-store" } as const;
+const jsonPrivate = <T>(body: T, init?: ResponseInit): NextResponse<T> =>
+  NextResponse.json(body, { ...init, headers: { ...PRIVATE_NO_STORE, ...(init?.headers ?? {}) } });
+
 async function GETInternal(request: Request) {
   const url = new URL(request.url);
   if (url.searchParams.get("sent") === "true") {
     const adminAccess = await requirePermission("notifications.manage");
     const senderAccess = "error" in adminAccess ? await requirePermission("notifications.send") : adminAccess;
-    if ("error" in senderAccess) return NextResponse.json({ error: senderAccess.error }, { status: senderAccess.status });
+    if ("error" in senderAccess) return jsonPrivate({ error: senderAccess.error }, { status: senderAccess.status });
     const where = "error" in adminAccess ? { createdById: senderAccess.user.id } : {};
     const sentItems = await prisma.notification.findMany({
       where,
@@ -33,7 +37,7 @@ async function GETInternal(request: Request) {
         _count: { _all: true },
       }),
     ]) : [[], []];
-    return NextResponse.json({
+    return jsonPrivate({
       notifications: sentItems.map((item) => ({
         ...item,
         deliveredCount: delivered.find((entry) => entry.notificationId === item.id)?._count._all ?? 0,
@@ -42,17 +46,17 @@ async function GETInternal(request: Request) {
     });
   }
   const access = await requirePermission("notifications.read");
-  if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
+  if ("error" in access) return jsonPrivate({ error: access.error }, { status: access.status });
 
   const countOnly = url.searchParams.get("countOnly") === "true";
   if (countOnly) {
     const unreadCount = await countUnreadForUser(access.user.id);
-    return NextResponse.json({ unreadCount });
+    return jsonPrivate({ unreadCount });
   }
 
   const unreadOnly = url.searchParams.get("unread") === "true";
   const requestedType = url.searchParams.get("type");
-  if (requestedType && !isNotificationType(requestedType)) return NextResponse.json({ error: "Unknown notification type." }, { status: 400 });
+  if (requestedType && !isNotificationType(requestedType)) return jsonPrivate({ error: "Unknown notification type." }, { status: 400 });
   const type = requestedType && isNotificationType(requestedType) ? requestedType : undefined;
   const rows = await prisma.notificationRecipient.findMany({
     where: {
@@ -76,33 +80,33 @@ async function GETInternal(request: Request) {
     },
   }));
   const unreadCount = await countUnreadForUser(access.user.id);
-  return NextResponse.json({ notifications, unreadCount });
+  return jsonPrivate({ notifications, unreadCount });
 }
 
 async function POSTInternal(request: Request) {
   const access = await requirePermission("notifications.send");
-  if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
+  if ("error" in access) return jsonPrivate({ error: access.error }, { status: access.status });
   const body: unknown = await request.json().catch(() => null);
   const parsed = notificationSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Check the notification details and audience." }, { status: 400 });
+  if (!parsed.success) return jsonPrivate({ error: "Check the notification details and audience." }, { status: 400 });
   const input = parsed.data;
   const canSendAnyAudience = await requirePermission("notifications.send.anyAudience");
   if ("error" in canSendAnyAudience) {
     if (input.audience !== "COMMITTEE" || !access.user.committeeId || input.committeeId !== access.user.committeeId) {
-      return NextResponse.json({ error: "Leaders may only notify their own committee." }, { status: 403 });
+      return jsonPrivate({ error: "Leaders may only notify their own committee." }, { status: 403 });
     }
   } else if (input.audience === "ROLE" && !input.audienceRole) {
-    return NextResponse.json({ error: "Choose a role for this audience." }, { status: 400 });
+    return jsonPrivate({ error: "Choose a role for this audience." }, { status: 400 });
   } else if (input.audience === "COMMITTEE" && !input.committeeId) {
-    return NextResponse.json({ error: "Choose a committee for this audience." }, { status: 400 });
+    return jsonPrivate({ error: "Choose a committee for this audience." }, { status: 400 });
   } else if (input.audience === "USERS" && !input.userIds?.length) {
-    return NextResponse.json({ error: "Select at least one recipient." }, { status: 400 });
+    return jsonPrivate({ error: "Select at least one recipient." }, { status: 400 });
   } else if (input.audience === "POSITION" && !input.audiencePosition) {
-    return NextResponse.json({ error: "Choose a position for this audience." }, { status: 400 });
+    return jsonPrivate({ error: "Choose a position for this audience." }, { status: 400 });
   }
 
   if (input.committeeId && !(await isClubCommitteeId(input.committeeId))) {
-    return NextResponse.json({ error: "That committee does not exist." }, { status: 400 });
+    return jsonPrivate({ error: "That committee does not exist." }, { status: 400 });
   }
   const users = await prisma.user.findMany({
     where: {
@@ -151,7 +155,7 @@ async function POSTInternal(request: Request) {
   await writeAuditLog({ actorId: access.user.id, action: scheduledAt ? "notification.schedule" : "notification.send", targetType: "Notification", targetId: notification.id });
   const push = scheduledAt ? { configured: false, sent: 0 } : await dispatchPushNotification(notification.id);
   if (!push.configured && !scheduledAt) console.warn("[Notifications] VAPID is not configured; push delivery was skipped.");
-  return NextResponse.json({ notification, recipientCount: deliverUsers.length, pushConfigured: push.configured }, { status: 201 });
+  return jsonPrivate({ notification, recipientCount: deliverUsers.length, pushConfigured: push.configured }, { status: 201 });
 }
 
 export const GET = withApiErrorHandling(GETInternal, "/api/notifications");
