@@ -46,5 +46,8 @@ jobs:
       - name: TypeScript check
         run: npm run typecheck
 
+      - name: Targeted regression tests (notifications)
+        run: npx vitest run --config vitest.system.config.ts tests/system/notification-bell-dropdown.test.tsx tests/system/notification-stream.test.ts tests/system/notification-api-cache-headers.test.ts
+
       - name: Production build
         run: npm run build

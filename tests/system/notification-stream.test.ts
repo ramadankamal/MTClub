@@ -20,20 +20,22 @@ describe("notifications stream", () => {
     vi.clearAllMocks();
   });
 
-  it("returns 401 for unauthenticated or inactive users", async () => {
+  it("returns 401 for unauthenticated or inactive users with private no-store header", async () => {
     mocks.getCurrentUser.mockResolvedValue(null);
     const res = await (GET as any)(new Request("http://localhost/api/notifications/stream"));
     expect(res.status).toBe(401);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 
-  it("returns 403 when account linking is incomplete", async () => {
+  it("returns 403 when account linking is incomplete with private no-store header", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "u1", isActive: true, mustChangePassword: false });
     mocks.isAccountLinkingComplete.mockReturnValue(false);
     const res = await (GET as any)(new Request("http://localhost/api/notifications/stream"));
     expect(res.status).toBe(403);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 
-  it("returns an event-stream response with unread count payload", async () => {
+  it("returns an event-stream response with unread count payload and streaming headers", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "u1", isActive: true, mustChangePassword: false });
     mocks.isAccountLinkingComplete.mockReturnValue(true);
     mocks.countUnreadForUser.mockResolvedValue(3);
@@ -41,6 +43,9 @@ describe("notifications stream", () => {
     const res = await (GET as any)(new Request("http://localhost/api/notifications/stream"));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/event-stream");
+    expect(res.headers.get("cache-control")).toBe("private, no-cache, no-transform");
+    expect(res.headers.get("connection")).toBe("keep-alive");
+    expect(res.headers.get("x-accel-buffering")).toBe("no");
 
     const reader = res.body?.getReader();
     expect(reader).toBeTruthy();
@@ -59,6 +64,8 @@ describe("notifications stream", () => {
 
     const res = await (GET as any)(new Request("http://localhost/api/notifications/stream"));
     expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    expect(res.headers.get("cache-control")).toBe("private, no-cache, no-transform");
     const reader = res.body!.getReader();
     const { value } = await reader.read();
     const text = new TextDecoder().decode(value);
@@ -74,5 +81,6 @@ describe("notifications stream", () => {
     mocks.countUnreadForUser.mockResolvedValue(0);
     const res = await (GET as any)(); // no request arg
     expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-cache, no-transform");
   });
 });
