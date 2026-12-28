@@ -15,11 +15,11 @@ jobs:
     timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      # Dummy non-production values for build-time module evaluation only.
-      # No production services, migrations, or deployments are used.
-      DATABASE_PROVIDER: "sqlite"
-      DATABASE_URL: "file:./dev.db"
-      DIRECT_URL: ""
+      # Dummy non-production values for build-time module evaluation/generation only.
+      # No PostgreSQL service started, no DB connection, no migrations, no Supabase/production access.
+      DATABASE_PROVIDER: "postgresql"
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/mtclub?schema=public"
+      DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/mtclub?schema=public"
       AUTH_SECRET: "ci-verification-secret-not-for-production-123456"
       AUTH_URL: "http://localhost:3000"
       NEXT_PUBLIC_APP_URL: "http://localhost:3000"
