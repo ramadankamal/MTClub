@@ -11,8 +11,8 @@ import type { ManagedTeamMember } from "@/components/team-manager";
 type DbCommittee = { id: string; key: string; name: string; nameAr: string };
 
 function compareMembers(a: ManagedTeamMember, b: ManagedTeamMember) {
-  const ap = POSITION_ORDER[(a.position ?? "LEADER") as PositionLevel] ?? 2;
-  const bp = POSITION_ORDER[(b.position ?? "LEADER") as PositionLevel] ?? 2;
+  const ap = POSITION_ORDER[(a.position ?? "MEMBER") as PositionLevel] ?? 3;
+  const bp = POSITION_ORDER[(b.position ?? "MEMBER") as PositionLevel] ?? 3;
   return ap - bp || (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name);
 }
 
@@ -78,8 +78,8 @@ function CommitteeHeading({ id, index, name, label, description }: CommitteeHead
 function MemberCard({ member, index, large = false }: { member: ManagedTeamMember; index: number; large?: boolean }) {
   const { language } = useSite();
   const pages = useTranslations("site.pages.team");
-  const position = (member.position ?? "LEADER") as PositionLevel;
-  const badgeClass = position === "HEAD" ? "is-head" : position === "VICE" ? "is-vice" : "is-leader";
+  const position = (member.position ?? "MEMBER") as PositionLevel;
+  const badgeClass = position === "HEAD" ? "is-head" : position === "VICE" ? "is-vice" : position === "LEADER" ? "is-leader" : "is-member";
   const committeeTag = member.isMTC && !member.committee ? "MTC" : getCommitteeLabel(member.committee?.name, language);
   return (
     <article className={`team-card team-tone-${index % 4}${large ? " team-card-mtc" : ""}`} key={member.id} data-position={position}>

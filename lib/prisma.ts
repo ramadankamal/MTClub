@@ -19,4 +19,5 @@ export const prisma =
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Cache across warm serverless invocations to avoid creating a new client per instance reuse.
+globalForPrisma.prisma = prisma;

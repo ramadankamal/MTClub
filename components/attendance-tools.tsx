@@ -321,7 +321,8 @@ function LiveCheckIns({ sessionId, isAdmin, onRecordDeleted }: { sessionId: stri
   useEffect(() => {
     if (!open) return;
     let active = true;
-    const refresh = async () => {
+    const refresh = async (force = false) => {
+      if (!force && document.visibilityState !== "visible") return;
       const response = await fetch(`/api/admin/attendance/sessions/${sessionId}`, { cache: "no-store" });
       if (!response.ok) {
         const result = await response.json();
@@ -334,9 +335,17 @@ function LiveCheckIns({ sessionId, isAdmin, onRecordDeleted }: { sessionId: stri
       setAttempts(result.attempts);
       setError("");
     };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 15_000);
-    return () => { active = false; window.clearInterval(timer); };
+    void refresh(true);
+    const timer = window.setInterval(() => void refresh(false), 20_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refresh(true);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [open, sessionId]);
 
   async function deleteRecord(record: { id: string; userId: string; user: { name: string } }) {
@@ -404,8 +413,19 @@ function AttendanceQr({ session }: { session: AttendanceSessionView }) {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => { if (session.qrMode === "ROTATING") void refresh(); }, 20_000);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => {
+      if (session.qrMode !== "ROTATING") return;
+      if (document.visibilityState !== "visible") return;
+      void refresh();
+    }, 20_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && session.qrMode === "ROTATING") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [session.id, session.qrMode, session.endsAt]);
 
   async function toggleFullscreen() {

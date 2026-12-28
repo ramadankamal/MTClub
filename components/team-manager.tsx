@@ -31,15 +31,15 @@ type FormState = {
   bio: string; bioAr: string; photoUrl: string; visible: boolean;
   socialLinks: { website?: string; linkedin?: string; instagram?: string } | null;
 };
-const blank: FormState = { name: "", title: "", titleAr: "", position: "LEADER", isMTC: false, committeeId: "", bio: "", bioAr: "", photoUrl: "", visible: true, socialLinks: null };
+const blank: FormState = { name: "", title: "", titleAr: "", position: "MEMBER", isMTC: false, committeeId: "", bio: "", bioAr: "", photoUrl: "", visible: true, socialLinks: null };
 
 function groupKey(member: Pick<ManagedTeamMember, "isMTC" | "committeeId">) {
   return member.isMTC ? "mtc" : (member.committeeId ?? "none");
 }
 
 function compareMembers(a: ManagedTeamMember, b: ManagedTeamMember) {
-  const ap = POSITION_ORDER[a.position ?? "LEADER"] ?? 2;
-  const bp = POSITION_ORDER[b.position ?? "LEADER"] ?? 2;
+  const ap = POSITION_ORDER[a.position ?? "MEMBER"] ?? 3;
+  const bp = POSITION_ORDER[b.position ?? "MEMBER"] ?? 3;
   return ap - bp || (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name);
 }
 
@@ -69,7 +69,7 @@ export function TeamManager({ initialMembers, committees }: { initialMembers: Ma
   function startEdit(member: ManagedTeamMember) {
     setEditingId(member.id);
     setForm({
-      name: member.name, title: member.title, titleAr: member.titleAr ?? "", position: member.position ?? "LEADER", isMTC: !!member.isMTC || member.committee?.key === "mtc",
+      name: member.name, title: member.title, titleAr: member.titleAr ?? "", position: member.position ?? "MEMBER", isMTC: !!member.isMTC || member.committee?.key === "mtc",
       committeeId: member.committeeId ?? "", bio: member.bio ?? "", bioAr: member.bioAr ?? "",
       photoUrl: member.photoUrl ?? "", visible: member.visible,
       socialLinks: member.socialLinks ?? null,
@@ -82,7 +82,7 @@ export function TeamManager({ initialMembers, committees }: { initialMembers: Ma
   function resetForm() {
     const defaultCommitteeId = regularCommittees[0]?.id ?? "";
     setEditingId(null);
-    setForm({ ...blank, committeeId: defaultCommitteeId, title: autoTitle("LEADER", defaultCommitteeId, false) });
+    setForm({ ...blank, committeeId: defaultCommitteeId, title: autoTitle("MEMBER", defaultCommitteeId, false) });
     setPhoto(null);
   }
 
@@ -182,7 +182,7 @@ export function TeamManager({ initialMembers, committees }: { initialMembers: Ma
       </div>
       <div className="admin-form-grid team-admin-filters">
         <label><span>{t("committee")}</span><CommitteeSelect committees={committees} includeMTC value={filterCommittee} onChange={(v) => setFilterCommittee(Array.isArray(v) ? "" : (v ?? ""))} mode="single" showAll allLabel={locale === "ar" ? "كل اللجان" : "All committees"} /></label>
-        <label><span>{t("position") ?? "Position"}</span><select value={filterPosition} onChange={(e) => setFilterPosition(e.target.value as "" | PositionLevel)}><option value="">{locale === "ar" ? "كل المناصب" : "All positions"}</option><option value="HEAD">{getPositionLabel("HEAD", locale)}</option><option value="VICE">{getPositionLabel("VICE", locale)}</option><option value="LEADER">{getPositionLabel("LEADER", locale)}</option></select></label>
+        <label><span>{t("position") ?? "Position"}</span><select value={filterPosition} onChange={(e) => setFilterPosition(e.target.value as "" | PositionLevel)}><option value="">{locale === "ar" ? "كل المناصب" : "All positions"}</option><option value="HEAD">{getPositionLabel("HEAD", locale)}</option><option value="VICE">{getPositionLabel("VICE", locale)}</option><option value="LEADER">{getPositionLabel("LEADER", locale)}</option><option value="MEMBER">{getPositionLabel("MEMBER", locale)}</option></select></label>
         <label><span>{t("mtcFilter") ?? "MTC"}</span><select value={filterMtc} onChange={(e) => setFilterMtc(e.target.value as "" | "yes" | "no")}><option value="">{locale === "ar" ? "الكل" : "All"}</option><option value="yes">{locale === "ar" ? "MTC فقط" : "MTC only"}</option><option value="no">{locale === "ar" ? "غير MTC" : "Non-MTC"}</option></select></label>
       </div>
       <div className="team-admin-list">
@@ -200,7 +200,7 @@ export function TeamManager({ initialMembers, committees }: { initialMembers: Ma
             <div className="team-admin-avatar">
               {member.photoUrl ? <Image src={member.photoUrl} alt="" fill sizes="48px" unoptimized /> : <span>{member.name.slice(0, 1).toUpperCase()}</span>}
             </div>
-            <div className="team-admin-name"><strong>{member.name}</strong><span>{member.title} · {member.committee?.key === "mtc" || member.isMTC ? "MTC" : getCommitteeLabel(member.committee?.name, locale)} · {getPositionLabel(member.position ?? "LEADER", locale)}</span></div>
+            <div className="team-admin-name"><strong>{member.name}</strong><span>{member.title} · {member.committee?.key === "mtc" || member.isMTC ? "MTC" : getCommitteeLabel(member.committee?.name, locale)} · {getPositionLabel(member.position ?? "MEMBER", locale)}</span></div>
             <span className={`visibility-tag${member.visible ? "" : " is-hidden"}`}>{member.visible ? t("visible") : t("hidden")}</span>
             <button type="button" className="button button-secondary" onClick={() => startEdit(member)}>{t("editButton")}</button>
             <button type="button" className="button button-secondary danger-button" onClick={() => void remove(member)}>{t("remove")}</button>
@@ -221,6 +221,7 @@ export function TeamManager({ initialMembers, committees }: { initialMembers: Ma
             <option value="HEAD">{getPositionLabel("HEAD", locale)}</option>
             <option value="VICE">{getPositionLabel("VICE", locale)}</option>
             <option value="LEADER">{getPositionLabel("LEADER", locale)}</option>
+            <option value="MEMBER">{getPositionLabel("MEMBER", locale)}</option>
           </select></label>
           <label className="visibility-control"><input type="checkbox" checked={form.isMTC} onChange={(e) => { const isMTC = e.target.checked; setForm((f) => ({ ...f, isMTC, title: f.title && f.title !== autoTitle(f.position, f.committeeId, f.isMTC) ? f.title : autoTitle(f.position, f.committeeId, isMTC) })); }} />{t("isMtc") ?? "Part of MTC / Club heads"}</label>
           {formLanguage === "en"
@@ -255,3 +256,7 @@ export function TeamManager({ initialMembers, committees }: { initialMembers: Ma
     </section>
   );
 }
+
+
+
+

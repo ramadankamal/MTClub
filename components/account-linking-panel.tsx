@@ -66,8 +66,18 @@ export function AccountLinkingPanel({ locale, initialStatus, googleStatus }: { l
 
   useEffect(() => {
     if (status.complete || status.telegramLinked) return;
-    const id = window.setInterval(() => { void refreshStatus(true); }, 5000);
-    return () => window.clearInterval(id);
+    const tick = () => {
+      if (document.visibilityState === "visible") void refreshStatus(true);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") void refreshStatus(true);
+    };
+    const id = window.setInterval(tick, 8000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [refreshStatus, status.complete, status.telegramLinked]);
 
   useEffect(() => {

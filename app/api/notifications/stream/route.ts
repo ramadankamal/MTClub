@@ -14,23 +14,41 @@ async function GETInternal() {
   let timer: ReturnType<typeof setInterval> | undefined;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+
+  const safeEnqueue = (controller: ReadableStreamDefaultController<Uint8Array>, payload: string) => {
+    if (closed) return;
+    try {
+      controller.enqueue(encoder.encode(payload));
+    } catch (error) {
+      // Controller may already be closed/cancelled by the client.
+      if (!closed) console.error("[Notifications SSE] enqueue failed", error);
+      closed = true;
+    }
+  };
+
   const stop = (controller: ReadableStreamDefaultController<Uint8Array>) => {
     if (closed) return;
     closed = true;
     if (timer) clearInterval(timer);
     if (timeout) clearTimeout(timeout);
-    controller.close();
+    try {
+      controller.close();
+    } catch {
+      // Ignore double-close races.
+    }
   };
+
   const stream = new ReadableStream({
     start(controller) {
       const send = async () => {
         if (closed) return;
         try {
           const unreadCount = await countUnreadForUser(user.id);
-          controller.enqueue(encoder.encode(`event: refresh\ndata: ${JSON.stringify({ unreadCount })}\n\n`));
+          if (closed) return;
+          safeEnqueue(controller, `event: refresh\ndata: ${JSON.stringify({ unreadCount })}\n\n`);
         } catch (error) {
           console.error("[Notifications SSE] Refresh failed", error);
-          if (!closed) controller.enqueue(encoder.encode("event: refresh\ndata: {}\n\n"));
+          if (!closed) safeEnqueue(controller, "event: refresh\ndata: {}\n\n");
         }
       };
       void send();

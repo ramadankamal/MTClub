@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import { useSite } from "./site-provider";
 import { NotificationBell } from "./notification-bell";
+import { PwaInstallButton } from "./pwa-install-button";
 import { useDismiss } from "@/lib/use-dismiss";
 
 const links = [
@@ -46,7 +47,7 @@ export function Navbar() {
           <Image src="/mt-logo.png" alt="" width={38} height={38} priority />
           <span>MT Club</span>
         </Link>
-        <nav id="site-navigation" ref={mobileNavRef} className={`main-nav${menuOpen ? " is-open" : ""}`} aria-label={language === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
+        <nav id="site-navigation" ref={mobileNavRef} className={`main-nav${menuOpen ? " is-open" : ""}`} aria-label={language === "ar" ? "╪º┘ä╪¬┘å┘é┘ä ╪º┘ä╪▒╪ª┘è╪│┘è" : "Main navigation"}>
           {links.map(({ href, key }) => (
             <Link
               key={href}
@@ -61,11 +62,12 @@ export function Navbar() {
           
         </nav>
         <div className="nav-actions">
+          <PwaInstallButton />
           <button className="icon-button language-button language-desktop" type="button" onClick={toggleLanguage} aria-label={text.nav.switchTo}>
             {text.nav.language}
           </button>
           <button className="icon-button theme-button" type="button" onClick={toggleTheme} aria-label={text.nav.theme}>
-            <span aria-hidden="true">◐</span>
+            <span aria-hidden="true">ΓùÉ</span>
           </button>
           {session?.user ? (
             <div className="account-actions">
@@ -110,7 +112,7 @@ export function Navbar() {
               )}
             </div>
           ) : <Link className="button button-secondary login-button" href="/login">{text.nav.login}</Link>}
-          {!session?.user && <Link className="button button-primary nav-join" href="/join">{text.nav.joinUs}<span aria-hidden="true">↗</span></Link>}
+          {!session?.user && <Link className="button button-primary nav-join" href="/join">{text.nav.joinUs}<span aria-hidden="true">Γåù</span></Link>}
           <button ref={mobileButtonRef} className="icon-button menu-button" type="button" aria-label={text.nav.menu} aria-controls="site-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -119,3 +121,4 @@ export function Navbar() {
     </header>
   );
 }
+

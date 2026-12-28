@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { CommitteeSelect } from "@/components/committee-select";
 
 type Role = "ADMIN" | "LEADER" | "MEMBER";
-type Position = "HEAD" | "VICE" | "LEADER";
+type Position = "HEAD" | "VICE" | "LEADER" | "MEMBER";
 type Audience = "EVERYONE" | "ROLE" | "COMMITTEE" | "USERS" | "MTC" | "POSITION";
 type DbCommittee = { id: string; key: string; name: string; nameAr: string };
 type UserOption = { id: string; name: string; email: string };
@@ -159,7 +159,7 @@ export function NotificationComposer({ role, committees, users }: { role: Role; 
               </select>
             </label>
             {audience === "ROLE" && <label className="admin-notification-field">{t("role")}<select value={audienceRole} onChange={(event) => setAudienceRole(event.target.value as Role)}><option value="ADMIN">{t("roleOptions.ADMIN")}</option><option value="LEADER">{t("roleOptions.LEADER")}</option><option value="MEMBER">{t("roleOptions.MEMBER")}</option></select></label>}
-            {audience === "POSITION" && <label className="admin-notification-field">{t("position") ?? "Position"}<select value={audiencePosition} onChange={(event) => setAudiencePosition(event.target.value as Position)}><option value="HEAD">{locale === "ar" ? "هيد" : "Heads"}</option><option value="VICE">{locale === "ar" ? "فايس" : "Vices"}</option><option value="LEADER">{locale === "ar" ? "ليدر" : "Leaders"}</option></select></label>}
+            {audience === "POSITION" && <label className="admin-notification-field">{t("position") ?? "Position"}<select value={audiencePosition} onChange={(event) => setAudiencePosition(event.target.value as Position)}><option value="HEAD">{t("positionOptions.HEAD")}</option><option value="VICE">{t("positionOptions.VICE")}</option><option value="LEADER">{t("positionOptions.LEADER")}</option><option value="MEMBER">{t("positionOptions.MEMBER")}</option></select></label>}
             {audience === "COMMITTEE" && <label className="admin-notification-field">{t("committee")}<CommitteeSelect committees={committees} includeMTC={role === "ADMIN"} value={committeeId} onChange={(v) => setCommitteeId(Array.isArray(v) ? "" : (v ?? ""))} mode="single" required disabled={role === "LEADER"} /></label>}
             {audience === "USERS" && <label className="admin-notification-field admin-notification-field-wide">{t("recipients")}<select multiple value={userIds} onChange={(event) => setUserIds(Array.from(event.target.selectedOptions, (option) => option.value))}>{users.map((user) => <option value={user.id} key={user.id}>{user.name} — {user.email}</option>)}</select></label>}
             <label className="admin-notification-field">{t("schedule")}<input type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} /></label>

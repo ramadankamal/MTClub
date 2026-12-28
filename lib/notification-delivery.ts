@@ -315,12 +315,18 @@ export async function insertNotificationRecipients(
 }
 
 export async function countUnreadForUser(userId: string) {
-  const rows = await prisma.notificationRecipient.findMany({
-    where: { userId, readAt: null, deliveredAt: { not: null } },
-    select: {
-      notification: { select: { type: true } },
-      user: { select: { notificationPreferences: { select: { type: true, inApp: true } } } },
+  const hidden = await prisma.notificationPreference.findMany({
+    where: { userId, inApp: false },
+    select: { type: true },
+  });
+  const hiddenTypes = hidden.map((preference) => preference.type);
+
+  return prisma.notificationRecipient.count({
+    where: {
+      userId,
+      readAt: null,
+      deliveredAt: { not: null },
+      ...(hiddenTypes.length > 0 ? { notification: { type: { notIn: hiddenTypes } } } : {}),
     },
   });
-  return rows.filter((row) => row.user.notificationPreferences.find((preference) => preference.type === row.notification.type)?.inApp !== false).length;
 }

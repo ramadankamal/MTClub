@@ -1,0 +1,50 @@
+﻿name: Linux Production Verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ci/linux-verification-snapshot"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck and Build (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Dummy non-production values for build-time module evaluation only.
+      # No production services, migrations, or deployments are used.
+      DATABASE_PROVIDER: "sqlite"
+      DATABASE_URL: "file:./dev.db"
+      DIRECT_URL: ""
+      AUTH_SECRET: "ci-verification-secret-not-for-production-123456"
+      AUTH_URL: "http://localhost:3000"
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
+      QR_TOKEN_SECRET: "ci-qr-secret-not-for-production-123456"
+      CRON_SECRET: "ci-cron-secret-not-for-production-123456"
+      STORAGE_DRIVER: "local"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Production build
+        run: npm run build

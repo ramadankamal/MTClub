@@ -43,6 +43,13 @@ async function GETInternal(request: Request) {
   }
   const access = await requirePermission("notifications.read");
   if ("error" in access) return NextResponse.json({ error: access.error }, { status: access.status });
+
+  const countOnly = url.searchParams.get("countOnly") === "true";
+  if (countOnly) {
+    const unreadCount = await countUnreadForUser(access.user.id);
+    return NextResponse.json({ unreadCount });
+  }
+
   const unreadOnly = url.searchParams.get("unread") === "true";
   const requestedType = url.searchParams.get("type");
   if (requestedType && !isNotificationType(requestedType)) return NextResponse.json({ error: "Unknown notification type." }, { status: 400 });

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
 import "leaflet/dist/leaflet.css";
@@ -45,6 +45,15 @@ export const metadata: Metadata = {
     apple: siteConfig.logo,
   },
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: siteConfig.name,
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#239ba5",
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

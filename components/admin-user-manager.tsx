@@ -37,7 +37,7 @@ export function AdminUserManager({ initialUsers, committees, userRole, userCommi
   const locale = useLocale() as "en" | "ar";
   const showToast = useAppToast();
   const [users, setUsers] = useState(initialUsers);
-  const [form, setForm] = useState({ name: "", email: "", phone: "", academicNumber: "", clubId: "", role: "MEMBER" as Role, position: "LEADER" as PositionLevel, isMTC: false, committeeId: userRole === "LEADER" && userCommitteeId ? userCommitteeId : "" });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", academicNumber: "", clubId: "", role: "MEMBER" as Role, position: "MEMBER" as PositionLevel, isMTC: false, committeeId: userRole === "LEADER" && userCommitteeId ? userCommitteeId : "" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [temporaryPassword, setTemporaryPassword] = useState("");
@@ -140,7 +140,7 @@ export function AdminUserManager({ initialUsers, committees, userRole, userCommi
       const committee = committees.find((entry) => entry.id === result.user.committeeId) ?? null;
       setUsers((current) => [...current, { ...result.user, committee, isActive: true, mustChangePassword: true }]);
       setMessage(t("created", { email: result.user.email }) + " Initial password: mtc123 (must be changed on first sign-in).");
-      setForm({ name: "", email: "", phone: "", academicNumber: "", clubId: "", role: "MEMBER", position: "LEADER", isMTC: false, committeeId: userRole === "LEADER" && userCommitteeId ? userCommitteeId : "" });
+      setForm({ name: "", email: "", phone: "", academicNumber: "", clubId: "", role: "MEMBER", position: "MEMBER", isMTC: false, committeeId: userRole === "LEADER" && userCommitteeId ? userCommitteeId : "" });
     } catch (error) {
       const errorMessage = error instanceof Error && error.message && error.message !== "create-failed" ? error.message : t("createError");
       setMessage(errorMessage);
@@ -204,7 +204,7 @@ export function AdminUserManager({ initialUsers, committees, userRole, userCommi
           <label>Academic Number<input value={form.academicNumber} onChange={(event) => setForm({ ...form, academicNumber: event.target.value })} maxLength={64} /></label>
           <label>MT Club ID<input value={form.clubId} onChange={(event) => setForm({ ...form, clubId: event.target.value })} maxLength={64} /></label>
           <label>{t("role")}<select value={form.role} onChange={(event) => setForm({ ...form, role: parseRole(event.target.value) })}><option value="MEMBER">{t("member")}</option><option value="LEADER">{t("leader")}</option><option value="ADMIN">{t("admin")}</option></select></label>
-          <label>{t("position") ?? "Position"}<select value={form.position} onChange={(event) => { const position = event.target.value as PositionLevel; setForm({ ...form, position, role: defaultRoleForPosition(position) }); }}><option value="HEAD">{getPositionLabel("HEAD", locale)}</option><option value="VICE">{getPositionLabel("VICE", locale)}</option><option value="LEADER">{getPositionLabel("LEADER", locale)}</option></select></label>
+          <label>{t("position") ?? "Position"}<select value={form.position} onChange={(event) => { const position = event.target.value as PositionLevel; setForm({ ...form, position, role: defaultRoleForPosition(position) }); }}><option value="HEAD">{getPositionLabel("HEAD", locale)}</option><option value="VICE">{getPositionLabel("VICE", locale)}</option><option value="LEADER">{getPositionLabel("LEADER", locale)}</option><option value="MEMBER">{getPositionLabel("MEMBER", locale)}</option></select></label>
           <label className="visibility-control"><input type="checkbox" checked={form.isMTC} onChange={(event) => setForm({ ...form, isMTC: event.target.checked })} /><span>{t("isMtc") ?? "Part of MTC / Club heads"}</span></label>
           <label>{t("committee")}<CommitteeSelect
             committees={committees}
@@ -299,7 +299,7 @@ function UserAdminRow({ user, committees, onSave, onToggleActive, onReset, onRem
   const [academicNumber, setAcademicNumber] = useState(user.academicNumber ?? "");
   const [clubId, setClubId] = useState(user.clubId ?? "");
   const [role, setRole] = useState<Role>(user.role);
-  const [position, setPosition] = useState<PositionLevel>(user.position ?? "LEADER");
+  const [position, setPosition] = useState<PositionLevel>(user.position ?? "MEMBER");
   const [isMTC, setIsMTC] = useState(!!user.isMTC);
   const isLeader = userRole === "LEADER";
   const lockedCommittee = isLeader && userCommitteeId ? userCommitteeId : null;
@@ -312,7 +312,7 @@ function UserAdminRow({ user, committees, onSave, onToggleActive, onReset, onRem
     setAcademicNumber(user.academicNumber ?? "");
     setClubId(user.clubId ?? "");
     setRole(user.role);
-    setPosition(user.position ?? "LEADER");
+    setPosition(user.position ?? "MEMBER");
     setIsMTC(!!user.isMTC);
     setCommitteeId(lockedCommittee ?? user.committeeId ?? "");
   }, [user, lockedCommittee]);
@@ -336,7 +336,7 @@ function UserAdminRow({ user, committees, onSave, onToggleActive, onReset, onRem
 
   const committeeLabel = user.isMTC ? "MTC" : (user.committee?.name ?? t("noCommittee"));
   const roleLabel = user.role === "ADMIN" ? t("admin") : user.role === "LEADER" ? t("leader") : t("member");
-  const positionLabel = getPositionLabel((user.position ?? "LEADER") as PositionLevel, locale);
+  const positionLabel = getPositionLabel((user.position ?? "MEMBER") as PositionLevel, locale);
 
   return (
     <article className={`user-admin-row compact-user-row${editing ? " is-editing" : ""}`}>
@@ -375,7 +375,7 @@ function UserAdminRow({ user, committees, onSave, onToggleActive, onReset, onRem
             <label><span>Academic Number</span><input value={academicNumber} onChange={(e) => setAcademicNumber(e.target.value)} maxLength={64} /></label>
             <label><span>MT Club ID</span><input value={clubId} onChange={(e) => setClubId(e.target.value)} maxLength={64} /></label>
             <label><span>{t("role")}</span><select value={role} onChange={(event) => setRole(parseRole(event.target.value))}><option value="ADMIN">{t("admin")}</option><option value="LEADER">{t("leader")}</option><option value="MEMBER">{t("member")}</option></select></label>
-            <label><span>{t("position") ?? "Position"}</span><select value={position} onChange={(event) => setPosition(event.target.value as PositionLevel)}><option value="HEAD">{getPositionLabel("HEAD", locale)}</option><option value="VICE">{getPositionLabel("VICE", locale)}</option><option value="LEADER">{getPositionLabel("LEADER", locale)}</option></select></label>
+            <label><span>{t("position") ?? "Position"}</span><select value={position} onChange={(event) => setPosition(event.target.value as PositionLevel)}><option value="HEAD">{getPositionLabel("HEAD", locale)}</option><option value="VICE">{getPositionLabel("VICE", locale)}</option><option value="LEADER">{getPositionLabel("LEADER", locale)}</option><option value="MEMBER">{getPositionLabel("MEMBER", locale)}</option></select></label>
             <label><span>{t("committee")}</span><CommitteeSelect
               committees={committees}
               includeMTC

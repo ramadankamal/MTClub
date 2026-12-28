@@ -22,6 +22,9 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef(true);
+  const inFlightRef = useRef<AbortController | null>(null);
+  const lastFetchAtRef = useRef(0);
   const close = useCallback(() => setOpen(false), []);
   useDismiss({ enabled: open, onDismiss: close, refs: [wrapRef] });
 
@@ -57,40 +60,82 @@ export function NotificationBell() {
     setOpen(false);
   }, [pathname]);
 
-  async function refresh() {
-    const response = await fetch("/api/notifications?unread=true", { cache: "no-store" });
-    if (!response.ok) return;
-    const result = await response.json();
-    setUnreadCount(result.unreadCount);
-    setItems(result.notifications.slice(0, 5));
-  }
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      inFlightRef.current?.abort();
+    };
+  }, []);
+
+  const refresh = useCallback(async (options?: { force?: boolean; mode?: "count" | "list" }) => {
+    if (!session?.user) return;
+    const mode = options?.mode ?? "list";
+    const now = Date.now();
+    if (!options?.force && now - lastFetchAtRef.current < 3000) return;
+    inFlightRef.current?.abort();
+    const controller = new AbortController();
+    inFlightRef.current = controller;
+    lastFetchAtRef.current = now;
+    try {
+      const endpoint = mode === "count"
+        ? "/api/notifications?countOnly=true"
+        : "/api/notifications?unread=true";
+      const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
+      if (!response.ok || !mountedRef.current) return;
+      const result = await response.json();
+      if (controller.signal.aborted || !mountedRef.current) return;
+      if (typeof result?.unreadCount === "number") setUnreadCount(result.unreadCount);
+      if (mode === "list" && Array.isArray(result?.notifications)) setItems(result.notifications.slice(0, 5));
+    } catch (error) {
+      if ((error as { name?: string } | null)?.name === "AbortError") return;
+      // Silent: next user action or focus refresh can retry.
+    } finally {
+      if (inFlightRef.current === controller) inFlightRef.current = null;
+    }
+  }, [session?.user]);
 
   useEffect(() => {
     if (!session?.user) return;
-    void refresh();
-    const source = new EventSource("/api/notifications/stream");
-    source.addEventListener("refresh", (event) => {
-      const data = (event as MessageEvent<string>).data;
-      if (data) setUnreadCount(JSON.parse(data).unreadCount ?? 0);
-      void refresh();
-    });
-    const interval = window.setInterval(() => void refresh(), 30_000);
-    return () => { source.close(); window.clearInterval(interval); };
-  }, [session?.user]);
+    void refresh({ force: true, mode: "count" });
+  }, [session?.user, refresh]);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    let focusTimer: number | undefined;
+    const onFocus = () => {
+      if (document.visibilityState !== "visible") return;
+      window.clearTimeout(focusTimer);
+      focusTimer = window.setTimeout(() => {
+        void refresh({ mode: open ? "list" : "count" });
+      }, 400);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") onFocus();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [session?.user, refresh, open]);
 
   async function markRead(id: string) {
+    if (!session?.user) return;
     const response = await fetch(`/api/notifications/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "read" }),
     });
-    if (response.ok) await refresh();
+    if (response.ok) await refresh({ force: true, mode: "list" });
   }
 
   if (!session?.user) return null;
   return (
     <div className="notification-bell-wrap" ref={wrapRef}>
-      <button className="notification-button" type="button" aria-label={`${t("bell")}${unreadCount ? `, ${t("unread", { count: unreadCount })}` : ""}`} aria-expanded={open} onClick={() => { setOpen((value) => !value); if (!open) void refresh(); }}>
+      <button className="notification-button" type="button" aria-label={`${t("bell")}${unreadCount ? `, ${t("unread", { count: unreadCount })}` : ""}`} aria-expanded={open} onClick={() => { const willOpen = !open; setOpen(willOpen); if (willOpen) void refresh({ force: true, mode: "list" }); }}>
         <Bell size={18} aria-hidden="true" />
         {unreadCount > 0 && <span className="notification-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
       </button>

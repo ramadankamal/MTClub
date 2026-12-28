@@ -107,13 +107,14 @@ export function getCommittees(options?: { includeMTC?: boolean }): CommitteeSour
   return options?.includeMTC ? [MTC_COMMITTEE, ...regular] : regular;
 }
 
-export const POSITION_VALUES = ["HEAD", "VICE", "LEADER"] as const;
+export const POSITION_VALUES = ["HEAD", "VICE", "LEADER", "MEMBER"] as const;
 export type PositionLevel = (typeof POSITION_VALUES)[number];
-export const POSITION_ORDER: Record<PositionLevel, number> = { HEAD: 0, VICE: 1, LEADER: 2 };
+export const POSITION_ORDER: Record<PositionLevel, number> = { HEAD: 0, VICE: 1, LEADER: 2, MEMBER: 3 };
 export const POSITION_LABELS: Record<PositionLevel, { en: string; ar: string }> = {
-  HEAD: { en: "Head", ar: "هيد" },
-  VICE: { en: "Vice", ar: "فايس" },
+  HEAD: { en: "Head", ar: "رئيس" },
+  VICE: { en: "Vice", ar: "نائب" },
   LEADER: { en: "Leader", ar: "ليدر" },
+  MEMBER: { en: "Member", ar: "عضو" },
 };
 
 export function getPositionLabel(position: PositionLevel | string | null | undefined, language: "en" | "ar") {
@@ -127,7 +128,8 @@ export function suggestTitle(position: PositionLevel, group: "MTC" | string, lan
     if (language === "ar") return `${pos} MTC`;
     if (position === "HEAD") return "HEAD MTC";
     if (position === "VICE") return "VICE MTC";
-    return "LEADER MTC";
+    if (position === "LEADER") return "LEADER MTC";
+    return "MEMBER MTC";
   }
   return language === "ar" ? `${pos} ${group}` : `${pos} of ${group}`;
 }
