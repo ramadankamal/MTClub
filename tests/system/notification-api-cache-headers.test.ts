@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   isClubCommitteeId: vi.fn(() => true),
   prisma: {
     notification: { findMany: vi.fn(), create: vi.fn() },
-    notificationRecipient: { deleteMany: vi.fn(), updateMany: vi.fn() },
+    notificationRecipient: { findMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
     notificationPreference: { findMany: vi.fn(), upsert: vi.fn() },
   },
 }));
@@ -62,14 +62,17 @@ describe("notification JSON API cache headers (Phase 7)", () => {
   it("GET /api/notifications list success is scoped and private,no-store", async () => {
     mocks.requirePermission.mockResolvedValueOnce({ user: { id: "u1" } });
     mocks.prisma.notificationPreference.findMany.mockResolvedValueOnce([]);
-    mocks.prisma.notification.findMany.mockResolvedValueOnce([
+    mocks.prisma.notificationRecipient.findMany.mockResolvedValueOnce([
       { readAt: null, notification: { id: "n1", type: "ANNOUNCEMENT", title: "Hi", message: "M", link: null, important: false, createdAt: new Date("2026-01-01T00:00:00Z") } },
     ]);
     mocks.countUnreadForUser.mockResolvedValueOnce(1);
     const res = await (listGET as any)(new Request("http://localhost/api/notifications?unread=true"));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe(NO_STORE);
-    expect(mocks.prisma.notification.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "u1", deliveredAt: { not: null }, readAt: null } }));
+    expect(mocks.prisma.notificationRecipient.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "u1", deliveredAt: { not: null }, readAt: null } }));
+    const body = await res.json();
+    expect(body.unreadCount).toBe(1);
+    expect(body.notifications?.[0]?.notification?.title).toBe("Hi");
   });
 
   it("POST /api/notifications returns private,no-store for validation failure and forbidden audience", async () => {

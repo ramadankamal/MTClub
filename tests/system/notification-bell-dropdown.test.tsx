@@ -29,19 +29,47 @@
      EventSourceMock.mockReset();
      vi.stubGlobal("EventSource", EventSourceMock as any);
      let unreadCount = 1;
-     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+     vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
        const u = String(url);
-       if (u.includes("/api/notifications?countOnly=true")) {
-         return { ok: true, json: async () => ({ unreadCount }) } as any;
-       }
-       if (u.includes("/api/notifications?unread=true")) {
-         return { ok: true, json: async () => ({ unreadCount, notifications }) } as any;
-       }
-       if (u.includes("/api/notifications/") && (init as any)?.method === "PATCH") {
-         unreadCount = 0;
-         return { ok: true, json: async () => ({ ok: true }) } as any;
-       }
-       return { ok: false, json: async () => ({}) } as any;
+       const signal = (init as RequestInit | undefined)?.signal;
+       const makeResponse = (body: unknown) => ({
+         ok: true,
+         json: async () => {
+           if (signal?.aborted) throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+           return body;
+         },
+       } as any);
+       return new Promise((resolve, reject) => {
+         if (signal?.aborted) {
+           reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+           return;
+         }
+         const abort = () => {
+           signal?.removeEventListener("abort", abort);
+           reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+         };
+         signal?.addEventListener("abort", abort);
+         const respond = (body: unknown) => {
+           signal?.removeEventListener("abort", abort);
+           queueMicrotask(() => resolve(makeResponse(body)));
+         };
+
+         if (u.includes("/api/notifications?countOnly=true")) {
+           respond({ unreadCount });
+           return;
+         }
+         if (u.includes("/api/notifications?unread=true")) {
+           respond({ unreadCount, notifications: [...notifications] });
+           return;
+         }
+         if (u.includes("/api/notifications/") && (init as any)?.method === "PATCH") {
+           unreadCount = 0;
+           respond({ ok: true });
+           return;
+         }
+         signal?.removeEventListener("abort", abort);
+         resolve({ ok: false, json: async () => ({}) } as any);
+       });
      }));
    });
    const originalVisibility = document.visibilityState;
