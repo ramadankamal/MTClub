@@ -16,6 +16,7 @@ type InboxItem = {
 export function NotificationBell() {
   const t = useTranslations("site.notifications");
   const { data: session } = useSession();
+  const userId = session?.user?.id ?? null;
   const pathname = usePathname();
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState<InboxItem[]>([]);
@@ -69,7 +70,7 @@ export function NotificationBell() {
   }, []);
 
   const refresh = useCallback(async (options?: { force?: boolean; mode?: "count" | "list" }) => {
-    if (!session?.user) return;
+    if (!userId) return;
     const mode = options?.mode ?? "list";
     const now = Date.now();
     if (!options?.force && now - lastFetchAtRef.current < 3000) return;
@@ -93,15 +94,15 @@ export function NotificationBell() {
     } finally {
       if (inFlightRef.current === controller) inFlightRef.current = null;
     }
-  }, [session?.user]);
+  }, [userId]);
 
   useEffect(() => {
-    if (!session?.user) return;
+    if (!userId) return;
     void refresh({ force: true, mode: "count" });
-  }, [session?.user, refresh]);
+  }, [userId, refresh]);
 
   useEffect(() => {
-    if (!session?.user) return;
+    if (!userId) return;
     let focusTimer: number | undefined;
     const onFocus = () => {
       if (document.visibilityState !== "visible") return;
@@ -120,10 +121,10 @@ export function NotificationBell() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [session?.user, refresh, open]);
+  }, [userId, refresh, open]);
 
   async function markRead(id: string) {
-    if (!session?.user) return;
+    if (!userId) return;
     const response = await fetch(`/api/notifications/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -132,7 +133,7 @@ export function NotificationBell() {
     if (response.ok) await refresh({ force: true, mode: "list" });
   }
 
-  if (!session?.user) return null;
+  if (!userId) return null;
   return (
     <div className="notification-bell-wrap" ref={wrapRef}>
       <button className="notification-button" type="button" aria-label={`${t("bell")}${unreadCount ? `, ${t("unread", { count: unreadCount })}` : ""}`} aria-expanded={open} onClick={() => { const willOpen = !open; setOpen(willOpen); if (willOpen) void refresh({ force: true, mode: "list" }); }}>

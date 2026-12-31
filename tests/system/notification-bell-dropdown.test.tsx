@@ -4,8 +4,9 @@
  import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
  import { NotificationBell } from "@/components/notification-bell";
 
+ let sessionValue: any = { data: { user: { id: "u1", name: "Test" } } };
  vi.mock("next-auth/react", () => ({
-   useSession: () => ({ data: { user: { id: "u1", name: "Test" } } }),
+   useSession: () => sessionValue,
  }));
  vi.mock("@/i18n/navigation", () => ({
    Link: ({ href, children, onClick, ...rest }: any) => <a href={href} onClick={onClick} {...rest}>{children}</a>,
@@ -23,8 +24,15 @@
 
  describe("NotificationBell dropdown", () => {
    const EventSourceMock = vi.fn();
+   let deferNextList = false;
+   let releaseDeferredList: (() => void) | null = null;
+   let pendingListResolve: (() => void) | null = null;
 
    beforeEach(() => {
+     sessionValue = { data: { user: { id: "u1", name: "Test" } } };
+     deferNextList = false;
+     releaseDeferredList = null;
+     pendingListResolve = null;
      vi.useFakeTimers({ shouldAdvanceTime: true });
      EventSourceMock.mockReset();
      vi.stubGlobal("EventSource", EventSourceMock as any);
@@ -59,7 +67,14 @@
            return;
          }
          if (u.includes("/api/notifications?unread=true")) {
-           respond({ unreadCount, notifications: [...notifications] });
+           const body = { unreadCount, notifications: [...notifications] };
+           if (deferNextList) {
+             deferNextList = false;
+             pendingListResolve = () => respond(body);
+             releaseDeferredList = () => { pendingListResolve?.(); pendingListResolve = null; };
+             return;
+           }
+           respond(body);
            return;
          }
          if (u.includes("/api/notifications/") && (init as any)?.method === "PATCH") {
@@ -74,6 +89,8 @@
    });
    const originalVisibility = document.visibilityState;
    afterEach(() => {
+     pendingListResolve = null;
+     releaseDeferredList = null;
      vi.useRealTimers();
      cleanup();
      Object.defineProperty(document, "visibilityState", { value: originalVisibility, configurable: true });
@@ -121,5 +138,32 @@
      window.dispatchEvent(new Event("focus"));
      await vi.advanceTimersByTimeAsync(1000);
      expect((global.fetch as any).mock.calls.length).toBe(callsAtUnmount);
+   });
+
+   it("keeps in-flight list request when session object identity changes for same user", async () => {
+     const { rerender } = render(<NotificationBell />);
+
+     await waitFor(() => expect(screen.getByLabelText("Notifications, 1 unread")).toBeTruthy());
+     const countCallsAfterMount = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("countOnly=true")).length;
+
+     deferNextList = true;
+     fireEvent.click(screen.getByLabelText("Notifications, 1 unread"));
+
+     await waitFor(() => expect((global.fetch as any).mock.calls.some((c: any[]) => String(c[0]).includes("/api/notifications?unread=true"))).toBe(true));
+     expect(releaseDeferredList).toBeTypeOf("function");
+
+     // Simulate next-auth returning a new session object reference for the same authenticated user.
+     sessionValue = { data: { user: { id: "u1", name: "Test" } } };
+     rerender(<NotificationBell />);
+
+     // Same user identity must not trigger an extra mount-count refresh or abort the active list request.
+     expect((global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("countOnly=true")).length).toBe(countCallsAfterMount);
+
+     releaseDeferredList?.();
+     releaseDeferredList = null;
+
+     await waitFor(() => expect(screen.getByText("First")).toBeTruthy());
+     expect(screen.getByRole("region", { name: "Recent notifications" })).toBeTruthy();
+     expect(global.fetch).toHaveBeenCalledWith("/api/notifications?unread=true", expect.objectContaining({ cache: "no-store" }));
    });
  });
