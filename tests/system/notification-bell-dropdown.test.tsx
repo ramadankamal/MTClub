@@ -123,6 +123,8 @@
      expect(container.querySelector(".notification-count")).toBeNull();
 
      const listCallsBeforeFocus = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("/api/notifications?unread=true")).length;
+     // Mark-read refresh just happened; advance past the 3s fetch throttle so focus refresh can run.
+     await vi.advanceTimersByTimeAsync(3100);
      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
      window.dispatchEvent(new Event("focus"));
      await vi.advanceTimersByTimeAsync(450);
