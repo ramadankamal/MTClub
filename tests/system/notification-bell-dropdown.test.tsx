@@ -118,7 +118,9 @@
 
      fireEvent.click(screen.getByRole("button", { name: "Mark read: First" }));
      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith("/api/notifications/n1", expect.objectContaining({ method: "PATCH" })));
-     await waitFor(() => expect(screen.getByLabelText("Notifications, 0 unread")).toBeTruthy());
+     await waitFor(() => expect(screen.getByLabelText("Notifications")).toBeTruthy());
+     expect(screen.queryByLabelText("Notifications, 0 unread")).toBeNull();
+     expect(container.querySelector(".notification-count")).toBeNull();
 
      const callsBeforeFocus = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("countOnly=true")).length;
      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
