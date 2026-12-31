@@ -122,18 +122,18 @@
      expect(screen.queryByLabelText("Notifications, 0 unread")).toBeNull();
      expect(container.querySelector(".notification-count")).toBeNull();
 
-     const callsBeforeFocus = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("countOnly=true")).length;
+     const listCallsBeforeFocus = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("/api/notifications?unread=true")).length;
      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
      window.dispatchEvent(new Event("focus"));
      await vi.advanceTimersByTimeAsync(450);
      await waitFor(() => {
-       const countCalls = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("countOnly=true")).length;
-       expect(countCalls).toBe(callsBeforeFocus + 1);
+       const listCalls = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("/api/notifications?unread=true")).length;
+       expect(listCalls).toBe(listCallsBeforeFocus + 1);
      });
      window.dispatchEvent(new Event("focus"));
      await vi.advanceTimersByTimeAsync(450);
-     const countCallsAfterThrottle = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("countOnly=true")).length;
-     expect(countCallsAfterThrottle).toBe(callsBeforeFocus + 1);
+     const listCallsAfterThrottle = (global.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes("/api/notifications?unread=true")).length;
+     expect(listCallsAfterThrottle).toBe(listCallsBeforeFocus + 1);
 
      unmount();
      const callsAtUnmount = (global.fetch as any).mock.calls.length;
